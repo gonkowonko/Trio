@@ -75,12 +75,12 @@ struct ContactImageDetailView: View {
                     }.listRowBackground(Color.chart)
                 }
 
-                // LOOP-CONTACT: the icon colour and time are fixed; only the background applies.
+                // LOOP-CONTACT: the colour and time are fixed; only the background applies (LOOP-DISC: outside the disc).
                 if contactImageEntry.layout == .loopStatus {
                     Section(
                         header: Text("Loop Status Options"),
                         footer: Text(
-                            "A phone icon coloured by loop state (green, amber, red, as the Home loop pill) above the time the loop last ran."
+                            "The image in the loop state's colour (green, amber, red, as the Home loop pill), with a phone icon over the time the loop last ran."
                         )
                     ) {
                         backgroundModePicker

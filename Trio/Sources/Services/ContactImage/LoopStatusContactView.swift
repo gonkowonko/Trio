@@ -1,12 +1,24 @@
 import SwiftUI
 
-/// LOCAL: LOOP-CONTACT. The "Loop Status" contact image style: a phone icon coloured by
-/// loop state over the time the loop last ran, like the watch's loop complication but drawn
-/// by the phone, so it changes as soon as the loop finishes. Rendered by `ContactPicture` via
-/// `ImageRenderer` at `Layout.nativeSize` and scaled up from there, as the Glucose Bobble is.
+/// LOCAL: LOOP-CONTACT. The "Loop Status" contact image style: the time the loop last ran
+/// under a phone icon, drawn by the phone, so it changes as soon as the loop finishes.
+/// Rendered by `ContactPicture` via `ImageRenderer` at `Layout.nativeSize` and scaled up
+/// from there, as the Glucose Bobble is.
 ///
-/// The colour comes from `LoopFreshness.bitmapColor`, the same classifier as the contact
-/// image's loop ring and the Home loop pill, so all three always agree.
+/// LOOP-DISC (30 Nov): the image is a disc in a deep shade of the loop's colour, with the
+/// icon and time in white, inside a black gap. On the watch face the Contacts complication
+/// puts a white ring round the photo, and the first design (a coloured phone and white
+/// time on black) was lost inside it; a disc matches the ring's weight, so the state reads
+/// first. A pale disc with dark text was tried on the watch first: its edge blurred into
+/// the white ring and it was the only dark-on-light thing on the face, so it took a moment
+/// to read. The black gap gives the disc a crisp edge and the deep shades keep the text
+/// light-on-dark like the rest of the face (option D of the mock-ups). The phone is
+/// smaller than in the first design so the time sits higher, where the circle is wider.
+/// To go back: `git revert` the LOOP-DISC commit.
+///
+/// The state comes from `LoopFreshness`, the same classifier as the contact image's loop
+/// ring and the Home loop pill, so all three change at the same moment. The shades are
+/// darker versions of the same hues (`discColor`), dark enough for white text.
 struct LoopStatusContactView: View {
     let freshness: LoopFreshness
     /// The last loop time ("07:25"), or nil if the loop has never run.
@@ -15,14 +27,29 @@ struct LoopStatusContactView: View {
     enum Layout {
         static let nativeSize: CGFloat = 256
         // The image is shown cropped to a circle (contact photo, watch complication),
-        // so the time, the widest piece, must sit high enough for the circle to be
-        // wider than it. 104/54 put "09:51" almost on the edge (26 Nov preview); the
-        // narrow phone icon can stay larger than the time, as it sits where the circle
-        // is still wide enough for it.
-        static let iconSize: CGFloat = 100
-        static let timeSize: CGFloat = 46
-        static let spacing: CGFloat = 6
-        static let contentWidth: CGFloat = 170
+        // so the time, the widest piece, sits just below the middle where the circle is
+        // widest, under a smaller phone.
+        static let iconSize: CGFloat = 76
+        static let timeSize: CGFloat = 52
+        static let spacing: CGFloat = 4
+        static let contentWidth: CGFloat = 190
+        /// Moves the pair up a little, so the time's centre is near the circle's.
+        static let lift: CGFloat = 14
+        /// The black band between the disc and the watch's white ring.
+        static let gap: CGFloat = 18
+    }
+
+    /// Deep shades of the loop colours (`LoopGreen`, `LoopYellow`, `LoopRed`,
+    /// `ManualTempBasal`, `LoopGray`), so white text reads on all of them.
+    private var discColor: Color {
+        switch freshness {
+        case .fresh: Color(red: 0.13, green: 0.45, blue: 0.27)
+        case .aging: Color(red: 0.62, green: 0.40, blue: 0.0)
+        case .stale: Color(red: 0.62, green: 0.13, blue: 0.13)
+        case .manualTemp: Color(red: 0.05, green: 0.32, blue: 0.60)
+        case .never,
+             .openLoop: Color(white: 0.35)
+        }
     }
 
     /// The watch complication's choice: a struck-through phone once the loop is overdue.
@@ -31,19 +58,26 @@ struct LoopStatusContactView: View {
     }
 
     var body: some View {
-        VStack(spacing: Layout.spacing) {
-            Image(systemName: symbol)
-                .font(.system(size: Layout.iconSize, weight: .semibold))
-                .foregroundStyle(freshness.bitmapColor)
+        ZStack {
+            Circle()
+                .fill(Color.black)
+            Circle()
+                .fill(discColor)
+                .padding(Layout.gap)
+            VStack(spacing: Layout.spacing) {
+                Image(systemName: symbol)
+                    .font(.system(size: Layout.iconSize, weight: .semibold))
 
-            Text(lastLoopText ?? "– –")
-                .font(.system(size: Layout.timeSize, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
+                Text(lastLoopText ?? "– –")
+                    .font(.system(size: Layout.timeSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .frame(width: Layout.contentWidth)
+            .offset(y: -Layout.lift)
         }
-        .frame(width: Layout.contentWidth)
         .frame(width: Layout.nativeSize, height: Layout.nativeSize)
     }
 }
