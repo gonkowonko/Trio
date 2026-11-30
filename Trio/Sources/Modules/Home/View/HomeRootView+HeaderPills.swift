@@ -356,10 +356,7 @@ extension Home.RootView {
                     if content.kind == .manualTemp {
                         Image(systemName: "hand.raised.fill")
                     }
-                    Text(
-                        Formatter.decimalFormatterWithThreeFractionDigits
-                            .string(from: content.rate as NSNumber) ?? "0"
-                    )
+                    Text(content.rate.formatted(.insulin))
                     Text(String(localized: "U/hr", comment: "Insulin units per hour"))
                         .font(.caption2)
                         .fontWeight(.semibold)
