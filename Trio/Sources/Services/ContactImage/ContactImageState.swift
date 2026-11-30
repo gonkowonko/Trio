@@ -21,6 +21,12 @@ struct ContactImageState: Codable {
     var cob: Decimal?
     var cobText: String?
     var eventualBG: String?
+    // LOCAL: BASAL-CONTACT. What the pump is delivering, for the Basal layout; filled by
+    // `ContactBasalReader`. `basalRateText` is nil when the pump hasn't said (never inferred).
+    var basalRateText: String?
+    var basalIsManual: Bool = false
+    var basalSuspended: Bool = false
+    var basalManualEndsAt: Date?
     var maxIOB: Decimal = 10.0
     var maxCOB: Decimal = 120.0
     var highGlucoseColorValue: Decimal = 180.0

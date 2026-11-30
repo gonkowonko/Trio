@@ -110,6 +110,18 @@ struct AddContactImageSheet: View {
                         }.listRowBackground(Color.chart)
                     }
 
+                    // BASAL-CONTACT: fixed design; only the background applies (outside the disc).
+                    if layout == .basal {
+                        Section(
+                            header: Text("Basal Options"),
+                            footer: Text(
+                                "The basal rate the pump is delivering, in blue, on a dark disc. A manual temp basal shows a hand in amber with the time it ends; a suspended pump shows red."
+                            )
+                        ) {
+                            backgroundModePicker
+                        }.listRowBackground(Color.chart)
+                    }
+
                     // IOB-COB-CONTACT: fixed design; only the background applies (outside the disc).
                     if layout == .iobCob {
                         Section(

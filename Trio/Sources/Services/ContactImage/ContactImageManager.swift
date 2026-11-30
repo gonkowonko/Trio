@@ -544,6 +544,20 @@ final class BaseContactImageManager: NSObject, ContactImageManager, Injectable {
             state.closedLoop = settingsManager.settings.dosingMode.automation != .off
             state.manualTempBasal = apsManager.isManualTempBasal
 
+            // BASAL-CONTACT: the pump's own delivery state, read on the main actor as the
+            // Live Activity does. The profile is only read for a scheduled rate.
+            let deliveryState = await MainActor.run { apsManager.pumpManager?.status.basalDeliveryState }
+            ContactBasalReader.fill(
+                &state,
+                deliveryState: deliveryState,
+                isManualTempBasal: apsManager.isManualTempBasal
+            ) { [fileStorage] in
+                guard let profile = fileStorage?.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
+                else { return nil }
+                let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
+                return findBasalRateForOffset(for: (now.hour ?? 0) * 60 + (now.minute ?? 0), in: profile)
+            }
+
             let iobValue = iobService.currentIOB ?? 0.0
             state.iob = iobValue
             state.iobText = iobValue.formattedIOB()

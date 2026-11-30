@@ -203,6 +203,9 @@ enum ContactImageLayout: String, JSON, CaseIterable, Identifiable, Codable {
     // drawn by `IobCobContactView`. To remove: delete this case and that file, then the
     // lines marked IOB-COB-CONTACT in ContactPicture and the settings and help views.
     case iobCob
+    // LOCAL: BASAL-CONTACT. The pump's current basal on a dark disc, drawn by
+    // `BasalContactView`. To remove: see that file's header.
+    case basal
 
     var displayName: String {
         switch self {
@@ -222,13 +225,15 @@ enum ContactImageLayout: String, JSON, CaseIterable, Identifiable, Codable {
                 localized: "IOB/COB",
                 comment: "Contact image layout: insulin on board over carbs on board, with units"
             )
+        case .basal:
+            return String(localized: "Basal", comment: "Contact image layout: the basal rate the pump is delivering")
         }
     }
 
-    /// Bobble, Loop Status and IOB/COB draw their own fixed design, so the value, ring,
+    /// Bobble, Loop Status, IOB/COB and Basal draw their own fixed design, so the value, ring,
     /// font and high-contrast settings don't apply to them.
     var usesCustomValues: Bool {
-        self != .bobble && self != .loopStatus && self != .iobCob
+        self != .bobble && self != .loopStatus && self != .iobCob && self != .basal
     }
 }
 
