@@ -32,6 +32,10 @@ struct ContactImageHelpView: View {
                     Text(
                         "• Loop Status: A phone icon colored by loop state, as the Home loop pill, above the time the loop last ran. Only the background can be changed."
                     )
+                    // IOB-COB-CONTACT
+                    Text(
+                        "• IOB/COB: Insulin on board over carbs on board, with units, on a dark disc. Only the background can be changed."
+                    )
                 }).listRowBackground(Color.gray.opacity(0.1))
 
                 DefinitionRow(term: String(localized: "Glucose Bobble Options"), definition: VStack(alignment: .leading) {

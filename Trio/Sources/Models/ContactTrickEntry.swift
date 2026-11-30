@@ -199,6 +199,10 @@ enum ContactImageLayout: String, JSON, CaseIterable, Identifiable, Codable {
     // time, drawn by `LoopStatusContactView`. To remove: delete this case and that
     // file, then the `.loopStatus` lines in ContactPicture and the two settings views.
     case loopStatus
+    // LOCAL: IOB-COB-CONTACT. IOB over COB with units and a divider on a dark disc,
+    // drawn by `IobCobContactView`. To remove: delete this case and that file, then the
+    // lines marked IOB-COB-CONTACT in ContactPicture and the settings and help views.
+    case iobCob
 
     var displayName: String {
         switch self {
@@ -213,13 +217,18 @@ enum ContactImageLayout: String, JSON, CaseIterable, Identifiable, Codable {
                 localized: "Loop Status",
                 comment: "Contact image layout: phone icon coloured by loop state, with the last loop time"
             )
+        case .iobCob:
+            return String(
+                localized: "IOB/COB",
+                comment: "Contact image layout: insulin on board over carbs on board, with units"
+            )
         }
     }
 
-    /// Bobble and Loop Status draw their own fixed design, so the value, ring, font
-    /// and high-contrast settings don't apply to them.
+    /// Bobble, Loop Status and IOB/COB draw their own fixed design, so the value, ring,
+    /// font and high-contrast settings don't apply to them.
     var usesCustomValues: Bool {
-        self != .bobble && self != .loopStatus
+        self != .bobble && self != .loopStatus && self != .iobCob
     }
 }
 

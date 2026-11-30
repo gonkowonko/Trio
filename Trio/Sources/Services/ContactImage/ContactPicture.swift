@@ -46,7 +46,8 @@ struct ContactPicture: View {
 
             // LOOP-CONTACT: Loop Status draws its own design; a ring left set from
             // another layout would otherwise be drawn around it.
-            if contact.ring != .none, contact.layout != .loopStatus {
+            // IOB-COB-CONTACT: likewise for IOB/COB.
+            if contact.ring != .none, contact.layout != .loopStatus, contact.layout != .iobCob {
                 rect = CGRect(
                     x: rect.minX + width * outerGap,
                     y: rect.minY + height * outerGap,
@@ -195,6 +196,16 @@ struct ContactPicture: View {
                 let size = min(rect.width, rect.height)
                 let image = makeLoopStatusImage(state: state, pixelSize: size)
                 image.draw(in: CGRect(x: rect.midX - size / 2, y: rect.midY - size / 2, width: size, height: size))
+
+            case .iobCob:
+                // IOB-COB-CONTACT: drawn like Loop Status.
+                let size = min(rect.width, rect.height)
+                let view = IobCobContactView(iobText: state.iobText, cobText: state.cobText)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = size / IobCobContactView.Layout.nativeSize
+                renderer.isOpaque = false
+                (renderer.uiImage ?? UIImage())
+                    .draw(in: CGRect(x: rect.midX - size / 2, y: rect.midY - size / 2, width: size, height: size))
 
             case .split:
                 let centerX = rect.origin.x + rect.size.width / 2

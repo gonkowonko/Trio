@@ -110,6 +110,18 @@ struct AddContactImageSheet: View {
                         }.listRowBackground(Color.chart)
                     }
 
+                    // IOB-COB-CONTACT: fixed design; only the background applies (outside the disc).
+                    if layout == .iobCob {
+                        Section(
+                            header: Text("IOB/COB Options"),
+                            footer: Text(
+                                "Insulin on board in blue over carbs on board in amber, with units, on a dark disc. A value of 0 is shown in grey."
+                            )
+                        ) {
+                            backgroundModePicker
+                        }.listRowBackground(Color.chart)
+                    }
+
                     // LOOP-CONTACT: the colour and time are fixed; only the background applies (LOOP-DISC: outside the disc).
                     if layout == .loopStatus {
                         Section(
