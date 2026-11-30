@@ -37,6 +37,11 @@ struct LoopStatusContactView: View {
         static let lift: CGFloat = 14
         /// The black band between the disc and the watch's white ring.
         static let gap: CGFloat = 18
+        /// The watch draws its complications in SF Compact Rounded, which has narrower
+        /// digits than the phone's SF Pro Rounded. The phone can't use SF Compact (it is a
+        /// hidden system font: asking for it by name gives Times), so the time is narrowed
+        /// to roughly its width, to sit with the watch's own numbers (30 Nov mock-ups).
+        static let timeNarrowing: CGFloat = 0.88
     }
 
     /// Deep shades of the loop colours (`LoopGreen`, `LoopYellow`, `LoopRed`,
@@ -73,6 +78,7 @@ struct LoopStatusContactView: View {
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
+                    .scaleEffect(x: Layout.timeNarrowing, y: 1)
             }
             .foregroundStyle(.white)
             .frame(width: Layout.contentWidth)
