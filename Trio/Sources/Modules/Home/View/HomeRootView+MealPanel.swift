@@ -71,7 +71,7 @@ extension Home.RootView {
             if isSnoozed {
                 // LOCAL: PILL-FLOOR. Laid out like the readout pills (icon slot left, text
                 // centred, at least their width) and the idle bell's 34pt height. Compact
-                // span ("3h", "2h 59m", "45m"; COMPACT-SPAN) rather than upstream's "180 min".
+                // span ("3h", "2h 59m", "45m": largest two units) rather than upstream's "180m".
                 // `remainingMinutes` rounds up, so a fresh 3 h snooze reads "3h", not "2h 59m".
                 HeaderControlPillLabel(
                     systemImage: "bell.slash.fill",
@@ -79,7 +79,7 @@ extension Home.RootView {
                     // with the loop status. Roll back: .orange for both colours and the tint.
                     iconColor: .secondary,
                     textColor: .secondary,
-                    text: Duration.seconds(remainingMinutes * 60).compactTimeSpan() // COMPACT-SPAN
+                    text: remaining.formattedTimeSpan(.largestTwoUnits)
                 )
                 // LOCAL: LANE-STYLE, neutral: no wash, a quiet rim like a healthy device lane.
                 .headerStatusCapsule(tint: nil)
