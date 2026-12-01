@@ -204,8 +204,7 @@ struct ContactPicture: View {
                 let view = BasalContactView(
                     rateText: state.basalRateText,
                     isManual: state.basalIsManual,
-                    isSuspended: state.basalSuspended,
-                    manualEndsAt: state.basalManualEndsAt
+                    isSuspended: state.basalSuspended
                 )
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = size / BasalContactView.Layout.nativeSize

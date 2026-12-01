@@ -5,10 +5,14 @@ import SwiftUI
 /// delivering now, on the dark disc with a black gap that Loop Status and IOB/COB use, so
 /// the three sit as a set inside the watch's white Contacts ring. It follows the Custom
 /// Live Activity's basal tile:
-/// - scheduled or loop temp: a drop and the rate in insulin blue, "U/h" under it;
-/// - manual temp: a raised hand and the rate in amber, "until 10:12" under it;
+/// - scheduled or loop temp: a drop and the rate in insulin blue;
+/// - manual temp: a raised hand and the rate in amber;
 /// - suspended: a pause symbol and "Susp." in red;
 /// - unknown (no pump, mid-change): "– –" in grey. A rate is never inferred.
+/// BASAL-BIG (1 Dec): no caption under the rate. "U/h" and "until 10:12" were too small to
+/// read on the watch, and the icon and colour already say what the number is; the manual
+/// temp's end time is on the Live Activity and the device lane. The rate is larger
+/// instead, sized for "1.50" (rates stay at 4 characters or fewer).
 /// Rendered by `ContactPicture` via `ImageRenderer` at `Layout.nativeSize`, like Loop Status.
 ///
 /// To take this out: delete this file, the `.basal` case in `ContactImageLayout`, the
@@ -18,15 +22,17 @@ struct BasalContactView: View {
     let rateText: String?
     let isManual: Bool
     let isSuspended: Bool
-    let manualEndsAt: Date?
 
     enum Layout {
         static let nativeSize: CGFloat = 256
-        static let iconSize: CGFloat = 44
-        static let valueSize: CGFloat = 78
-        static let captionSize: CGFloat = 32
+        /// BASAL-BIG: were 44 and 78 with a 32 pt caption. 88 sat too low and too wide
+        /// inside the watch's ring (1 Dec, on the watch), so 80, about IOB/COB's 78, lifted.
+        static let iconSize: CGFloat = 40
+        static let valueSize: CGFloat = 80
         static let spacing: CGFloat = 2
-        static let rowWidth: CGFloat = 176
+        /// Moves icon and rate up, into the wider part of the circle, as Loop Status does.
+        static let lift: CGFloat = 14
+        static let rowWidth: CGFloat = 190
         /// The black band and disc, as Loop Status and IOB/COB.
         static let gap: CGFloat = 16
         static let disc = Color(white: 0.17)
@@ -51,18 +57,6 @@ struct BasalContactView: View {
         return rateText ?? "– –"
     }
 
-    private var caption: String {
-        if isSuspended { return String(localized: "Basal", comment: "Basal contact image caption while the pump is suspended") }
-        if isManual, !isSuspended, let manualEndsAt, manualEndsAt > Date() {
-            let time = manualEndsAt.formatted(date: .omitted, time: .shortened)
-            return String(
-                localized: "until \(time)",
-                comment: "Basal contact image caption while a manual temp basal runs: the clock time it ends"
-            )
-        }
-        return String(localized: "U/h", comment: "Insulin units per hour, short")
-    }
-
     var body: some View {
         ZStack {
             Circle()
@@ -82,14 +76,8 @@ struct BasalContactView: View {
                     .lineLimit(1)
                     .frame(maxWidth: Layout.rowWidth / Layout.narrowing)
                     .scaleEffect(x: Layout.narrowing, y: 1)
-                Text(caption)
-                    .font(.system(size: Layout.captionSize, weight: .semibold, design: .rounded))
-                    .foregroundStyle(isManual && !isSuspended ? Color.loopYellow.opacity(0.8) : Layout.dim)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                    .frame(maxWidth: Layout.rowWidth / Layout.narrowing)
-                    .scaleEffect(x: Layout.narrowing, y: 1)
             }
+            .offset(y: -Layout.lift)
         }
         .frame(width: Layout.nativeSize, height: Layout.nativeSize)
     }
@@ -109,7 +97,6 @@ enum ContactBasalReader {
         state.basalRateText = nil
         state.basalIsManual = false
         state.basalSuspended = false
-        state.basalManualEndsAt = nil
 
         switch deliveryState {
         case let .active(at):
@@ -118,7 +105,6 @@ enum ContactBasalReader {
         case let .tempBasal(dose):
             state.basalRateText = text(Decimal(dose.unitsPerHour))
             state.basalIsManual = isManualTempBasal
-            state.basalManualEndsAt = isManualTempBasal ? dose.endDate : nil
         case .suspended:
             state.basalSuspended = true
         case .cancelingTempBasal,

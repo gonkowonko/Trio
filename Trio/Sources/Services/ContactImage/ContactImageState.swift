@@ -26,7 +26,6 @@ struct ContactImageState: Codable {
     var basalRateText: String?
     var basalIsManual: Bool = false
     var basalSuspended: Bool = false
-    var basalManualEndsAt: Date?
     var maxIOB: Decimal = 10.0
     var maxCOB: Decimal = 120.0
     var highGlucoseColorValue: Decimal = 180.0
