@@ -25,13 +25,14 @@ struct BasalContactView: View {
 
     enum Layout {
         static let nativeSize: CGFloat = 256
-        /// BASAL-BIG: were 44 and 78 with a 32 pt caption. 88 sat too low and too wide
-        /// inside the watch's ring (1 Dec, on the watch), so 80, about IOB/COB's 78, lifted.
-        static let iconSize: CGFloat = 40
-        static let valueSize: CGFloat = 80
-        static let spacing: CGFloat = 2
-        /// Moves icon and rate up, into the wider part of the circle, as Loop Status does.
-        static let lift: CGFloat = 14
+        /// BASAL-AS-LOOP (1 Dec): Loop Status's icon-over-value layout, with sizes between
+        /// BASAL-BIG (40/80: a bare "0" looked lonely under a small drop) and Loop Status's
+        /// own 66/60 (on the watch the solid drop outweighed a single "0" or "0.5").
+        static let iconSize: CGFloat = 52
+        static let valueSize: CGFloat = 70
+        static let spacing: CGFloat = 4
+        /// Moves icon and rate up, into the wider part of the circle.
+        static let lift: CGFloat = 10
         static let rowWidth: CGFloat = 190
         /// The black band and disc, as Loop Status and IOB/COB.
         static let gap: CGFloat = 16
