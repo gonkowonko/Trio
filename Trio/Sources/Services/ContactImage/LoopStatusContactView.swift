@@ -49,7 +49,8 @@ struct LoopStatusContactView: View {
     private var discColor: Color {
         switch freshness {
         case .fresh: Color(red: 0.13, green: 0.45, blue: 0.27)
-        case .aging: Color(red: 0.62, green: 0.40, blue: 0.0)
+        // LOOP-GOLD (1 Dec): was (0.62, 0.40, 0.0), which read as brown on the watch.
+        case .aging: Color(red: 0.85, green: 0.58, blue: 0.0)
         case .stale: Color(red: 0.62, green: 0.13, blue: 0.13)
         case .manualTemp: Color(red: 0.05, green: 0.32, blue: 0.60)
         case .never,
