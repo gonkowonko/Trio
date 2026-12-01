@@ -29,12 +29,14 @@ struct LoopStatusContactView: View {
         // The image is shown cropped to a circle (contact photo, watch complication),
         // so the time, the widest piece, sits just below the middle where the circle is
         // widest, under a smaller phone.
-        static let iconSize: CGFloat = 76
-        static let timeSize: CGFloat = 52
+        /// LOOP-TIME-BIG (1 Dec): were 76, 52 and a 14 lift; the time was small on the watch
+        /// next to the phone. 66 pt and up put "00:00" against the watch ring's sides.
+        static let iconSize: CGFloat = 66
+        static let timeSize: CGFloat = 60
         static let spacing: CGFloat = 4
         static let contentWidth: CGFloat = 190
         /// Moves the pair up a little, so the time's centre is near the circle's.
-        static let lift: CGFloat = 14
+        static let lift: CGFloat = 6
         /// The black band between the disc and the watch's white ring.
         static let gap: CGFloat = 18
         /// The watch draws its complications in SF Compact Rounded, which has narrower
