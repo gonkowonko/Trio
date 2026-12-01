@@ -34,7 +34,7 @@ struct ContactImageHelpView: View {
                     )
                     // IOB-COB-CONTACT
                     Text(
-                        "• IOB/COB: Insulin on board over carbs on board, with units, on a dark disc. Only the background can be changed."
+                        "• IOB/COB: Insulin on board (blue) over carbs on board (amber) on a dark disc. Only the background can be changed."
                     )
                     // BASAL-CONTACT
                     Text(

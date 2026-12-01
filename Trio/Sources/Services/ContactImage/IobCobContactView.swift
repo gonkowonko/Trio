@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// LOCAL: IOB-COB-CONTACT (30 Nov). The "IOB/COB" contact image style: IOB in blue over
-/// COB in amber, each with a small unit, a thin divider between them, and a value of 0
-/// in grey so an empty one steps back. The look of the watch's "Trio Glance IOB/COB"
-/// complication, drawn by the phone, on the dark disc with a black gap that Loop Status
-/// uses (LOOP-DISC), so the two sit as a pair inside the watch's white Contacts ring.
+/// COB in amber, a thin divider between them, and a value of 0 in grey so an empty one
+/// steps back. No units (1 Dec, IOB-COB-BIG): the colours say which is which, and the
+/// room goes to bigger numbers, sized so the widest real pair, "-0.95" over "200", still
+/// fits inside the disc (IOB stays under 9.00; COB can reach 200 g). The look of the
+/// watch's "Trio Glance IOB/COB" complication, drawn by the phone, on the dark disc with
+/// a black gap that Loop Status uses (LOOP-DISC), so the two sit as a pair inside the
+/// watch's white Contacts ring.
 /// Chosen from mock-ups (option D) over the Split layout, whose medium-weight numbers
 /// were lost in that ring. Rendered by `ContactPicture` via `ImageRenderer` at
 /// `Layout.nativeSize` and scaled, like Loop Status.
@@ -19,13 +22,14 @@ struct IobCobContactView: View {
 
     enum Layout {
         static let nativeSize: CGFloat = 256
-        static let valueSize: CGFloat = 65
-        static let unitSize: CGFloat = 33
-        static let rowSpacing: CGFloat = 5
-        static let dividerWidth: CGFloat = 120
+        /// IOB-COB-BIG: was 65 with units; 84 puts "-0.95" against the disc's edge.
+        static let valueSize: CGFloat = 78
+        static let rowSpacing: CGFloat = 2
+        /// Fixed, about as wide as "-0.95", so it doesn't change with the values.
+        static let dividerWidth: CGFloat = 170
         static let dividerHeight: CGFloat = 4
-        /// The widest a row may be before it shrinks ("12.30 U" does, "7.45 U" doesn't).
-        static let rowWidth: CGFloat = 180
+        /// The widest a row may be before it shrinks (only past "-0.95", e.g. "-12.50").
+        static let rowWidth: CGFloat = 200
         /// The black band between the disc and the watch's white ring, as Loop Status.
         static let gap: CGFloat = 16
         static let disc = Color(white: 0.17)
@@ -43,33 +47,26 @@ struct IobCobContactView: View {
                 .fill(Layout.disc)
                 .padding(Layout.gap)
             VStack(spacing: Layout.rowSpacing) {
-                row(iobText, unit: "U", color: .insulin)
+                row(iobText, color: .insulin)
                 Rectangle()
                     .fill(Color.white.opacity(0.25))
                     .frame(width: Layout.dividerWidth, height: Layout.dividerHeight)
-                row(cobText, unit: "g", color: .loopYellow)
+                row(cobText, color: .loopYellow)
             }
         }
         .frame(width: Layout.nativeSize, height: Layout.nativeSize)
     }
 
-    private func row(_ text: String?, unit: String, color: Color) -> some View {
+    private func row(_ text: String?, color: Color) -> some View {
         let value = text ?? "– –"
         let isEmpty = text == nil || Double(value.replacingOccurrences(of: ",", with: ".")) == 0
-        return HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(value)
-                .font(.system(size: Layout.valueSize, weight: .bold, design: .rounded))
-                .monospacedDigit()
-            if text != nil {
-                Text(unit)
-                    .font(.system(size: Layout.unitSize, weight: .semibold, design: .rounded))
-                    .opacity(0.7)
-            }
-        }
-        .foregroundStyle(isEmpty ? Layout.dim : color)
-        .minimumScaleFactor(0.6)
-        .lineLimit(1)
-        .frame(maxWidth: Layout.rowWidth / Layout.narrowing)
-        .scaleEffect(x: Layout.narrowing, y: 1)
+        return Text(value)
+            .font(.system(size: Layout.valueSize, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(isEmpty ? Layout.dim : color)
+            .minimumScaleFactor(0.6)
+            .lineLimit(1)
+            .frame(maxWidth: Layout.rowWidth / Layout.narrowing)
+            .scaleEffect(x: Layout.narrowing, y: 1)
     }
 }
