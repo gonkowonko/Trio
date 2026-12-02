@@ -198,7 +198,7 @@ extension LiveActivitySettings {
                                     selection: $state.smartStackView,
                                     label: Text("Watch/Carplay Widget Style")
                                 ) {
-                                    // Custom is an iPhone lock-screen layout only.
+                                    // CARPLAY-CUSTOM: Custom has its own small-family layout.
                                     ForEach(LockScreenView.smartStackCases) { selection in
                                         Text(selection.displayName).tag(selection)
                                     }

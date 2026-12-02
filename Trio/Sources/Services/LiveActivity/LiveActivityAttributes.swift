@@ -23,8 +23,9 @@ struct LiveActivityAttributes: ActivityAttributes {
     /// `LockScreenView` setting, restated here because that type lives in the
     /// app target and the widget cannot see it.
     ///
-    /// `custom` is iPhone-only; the small (Watch / Smart Stack) family falls
-    /// back to `detailed` rather than rendering a layout never designed for it.
+    /// `custom` means a different layout per family: the Custom lock-screen
+    /// banner on iPhone, and CARPLAY-CUSTOM's own layout in the small (Watch /
+    /// CarPlay) family.
     enum LockScreenStyle: String, Codable, Hashable {
         case simple
         case detailed

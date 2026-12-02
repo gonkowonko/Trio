@@ -5,7 +5,7 @@ import WidgetKit
 struct LiveActivity: Widget {
     var body: some WidgetConfiguration {
         let configuration = ActivityConfiguration(for: LiveActivityAttributes.self) { context in
-            LiveActivityView(context: context)
+            LiveActivityRootView(context: context) // CARPLAY-CUSTOM: was LiveActivityView
                 .addIsWatchOS()
         } dynamicIsland: { context in
             let hasStaticColorScheme = context.state.glucoseColorScheme == "staticColor"

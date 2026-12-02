@@ -6,10 +6,10 @@ enum LockScreenView: String, JSON, CaseIterable, Identifiable, Codable, Hashable
     case detailed
     case custom
 
-    /// Styles offered for the Watch / CarPlay Smart Stack. `custom` is an
-    /// iPhone lock-screen layout only — it has no small-family rendering, so
-    /// offering it there would be a setting that silently does nothing.
-    static var smartStackCases: [LockScreenView] { [.simple, .detailed] }
+    /// Styles offered for the Watch / CarPlay Smart Stack. CARPLAY-CUSTOM: `custom`
+    /// there is its own small-family layout (`LiveActivity/Views/CarPlay/`), not
+    /// the iPhone lock-screen one.
+    static var smartStackCases: [LockScreenView] { [.simple, .detailed, .custom] }
 
     var displayName: String {
         switch self {
