@@ -62,7 +62,6 @@ struct GlanceLoopProvider: TimelineProvider {
             dates += state.loopFreshnessTransitionDates(after: now, within: Self.totalSpan)
         }
         let entries = Set(dates).sorted().map { GlanceLoopEntry(date: $0, loopDate: state.loopDate, state: state) }
-        ComplicationRedrawLog.record(kind: "glanceLoop", builtAt: now, state: state) // WATCH-SETTLE log
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 

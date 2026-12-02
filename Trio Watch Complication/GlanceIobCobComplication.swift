@@ -43,7 +43,6 @@ struct GlanceIobCobProvider: TimelineProvider {
         let dates = stride(from: 0, through: Self.timelineSpan, by: Self.timelineStep).map { now.addingTimeInterval($0) }
             + state.loopFreshnessTransitionDates(after: now, within: Self.timelineSpan)
         let entries = Set(dates).sorted().map { TrioGlucoseEntry(date: $0, content: .reading(state)) }
-        ComplicationRedrawLog.record(kind: "glanceIobCob", builtAt: now, state: state) // WATCH-SETTLE log
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 }

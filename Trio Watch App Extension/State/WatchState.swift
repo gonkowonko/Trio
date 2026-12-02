@@ -1131,7 +1131,6 @@ extension WatchState {
     }
 
     private func saveComplicationSnapshot() {
-        logComplicationRedraws() // WATCH-SETTLE
         guard let latestReading = shownReading else { return }
         let snapshot = complicationSnapshot(readingDate: latestReading.date, glucoseValue: latestReading.glucose)
         guard snapshot != lastSavedComplicationState else { return }
@@ -1150,30 +1149,6 @@ extension WatchState {
             WatchLogger.shared.info(.data, "Complication snapshot saved, reading \(readingAge) min old, loop \(loopAge)")
         } catch {
             WatchLogger.shared.warning(.data, "Complication snapshot not saved", error: error)
-        }
-    }
-
-    /// LOCAL: WATCH-SETTLE redraw log. The shared complications note each timeline they
-    /// build (`ComplicationRedrawLog` in TrioWatchComplication.swift); this writes them to
-    /// the log, so a day's log shows whether each one kept up with readings and loops.
-    private func logComplicationRedraws() {
-        let key = "WatchSettle.redraws"
-        guard let defaults = ComplicationStore.defaults,
-              let notes = defaults.array(forKey: key) as? [[String: Any]], !notes.isEmpty
-        else { return }
-        defaults.removeObject(forKey: key)
-        let clock = DateFormatter()
-        clock.dateFormat = "HH:mm:ss"
-        for note in notes {
-            guard let kind = note["k"] as? String, let built = note["b"] as? Double, let reading = note["r"] as? Double
-            else { continue }
-            let loop = (note["l"] as? Double).map { clock.string(from: Date(timeIntervalSince1970: $0)) } ?? "no"
-            WatchLogger.shared.info(
-                .data,
-                "Complication \(kind) redrew at \(clock.string(from: Date(timeIntervalSince1970: built))) with the "
-                    + "\(clock.string(from: Date(timeIntervalSince1970: reading))) reading and the \(loop) loop, "
-                    + "\(Int(built - reading)) s after the reading"
-            )
         }
     }
 
