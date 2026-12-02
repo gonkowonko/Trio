@@ -55,6 +55,16 @@ struct GlanceProvider: TimelineProvider {
             return
         }
 
+        // GLANCE-LIVE-AGE: the age label counts up by itself, so only the stale
+        // switch needs an entry; asks again after two hours, as the stepped
+        // timeline ended.
+        if #available(watchOS 11.0, *) {
+            let dates = [now] + state.staleTransitionDates(after: now, within: Self.totalSpan)
+            let entries = Set(dates).sorted().map { GlanceEntry(date: $0, state: state, isPlaceholder: false) }
+            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.totalSpan))))
+            return
+        }
+
         let anchor = state.date
         var dates: [Date] = [now]
         var offset = (now.timeIntervalSince(anchor) / 60).rounded(.down) * 60 + 60
@@ -227,6 +237,24 @@ struct GlanceContent: View {
         model.isPlaceholder ? ComplicationState.missingValue : "\(state.minutesAgo(at: model.referenceDate))m"
     }
 
+    /// LOCAL: GLANCE-LIVE-AGE. On watchOS 11 and later the age counts up by itself
+    /// ("5 minutes"), so the timeline needs no entry per minute and the chart is
+    /// drawn once per reading instead of every minute. The system offers no "5m"
+    /// form; without "ago" it fits beside a two-digit reading (measured 2 Dec).
+    /// The fixed width stops the live text claiming the whole row, as
+    /// `Text(timerInterval:)` does; 90 pt fits "100 minutes". Older watches keep
+    /// "5m ago" stepped by the timeline (`GlanceProvider`).
+    @ViewBuilder private var readingAgeText: some View {
+        if #available(watchOS 11.0, *), !model.isPlaceholder {
+            // live text centres itself in its frame unless told otherwise (seen on the watch 2 Dec)
+            Text(.currentDate, format: .offset(to: state.date, allowedFields: [.minute], maxFieldCount: 1, sign: .never))
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90, alignment: .trailing)
+        } else {
+            Text(readingAgeLabel)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             // Big number on the left; delta over reading age on the right,
@@ -264,7 +292,7 @@ struct GlanceContent: View {
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(Color.primary.opacity(0.8))
                     }
-                    Text(readingAgeLabel)
+                    readingAgeText
                         .font(.system(size: 16, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(
