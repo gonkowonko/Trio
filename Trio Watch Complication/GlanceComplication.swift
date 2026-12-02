@@ -242,16 +242,40 @@ struct GlanceContent: View {
     /// drawn once per reading instead of every minute. The system offers no "5m"
     /// form; without "ago" it fits beside a two-digit reading (measured 2 Dec).
     /// The fixed width stops the live text claiming the whole row, as
-    /// `Text(timerInterval:)` does; 90 pt fits "100 minutes". Older watches keep
+    /// `Text(timerInterval:)` does. 66 pt fresh / 74 pt stale ("4 minutes" measured
+    /// 55.5 pt on the watch); 90 pt squeezed "10.4" into "1..." (2 Dec). Older watches keep
     /// "5m ago" stepped by the timeline (`GlanceProvider`).
     @ViewBuilder private var readingAgeText: some View {
         if #available(watchOS 11.0, *), !model.isPlaceholder {
             // live text centres itself in its frame unless told otherwise (seen on the watch 2 Dec)
             Text(.currentDate, format: .offset(to: state.date, allowedFields: [.minute], maxFieldCount: 1, sign: .never))
                 .multilineTextAlignment(.trailing)
-                .frame(width: 90, alignment: .trailing)
+                // Fresh: the age can't pass the stale setting (≤ 30 min), so two digits
+                // ("29 minutes" ≈ 65 pt) is the most it shows before the stale redraw.
+                // Stale: the number is "--" and the arrow gone, so "100 minutes" has room.
+                .frame(width: model.isStale ? 74 : 66, alignment: .trailing)
         } else {
             Text(readingAgeLabel)
+        }
+    }
+
+    /// LOCAL: GLANCE-DOUBLE-ARROW. Single arrows at 30 pt (→ is ~29 pt wide). Stacked
+    /// arrows (↑↑ ↓↓ at 21 pt, ↑↑↑ ↓↓↓ at 15) are the same characters in the same font,
+    /// drawn smaller and closer so the group is about one arrow wide: at 30 pt "↓↓"
+    /// is ~50 pt and left a 4-character reading (10.4, 14.4) below its 60% floor,
+    /// cut to "1…" (2 Dec; widths measured in SF Rounded Bold).
+    @ViewBuilder private var trendArrowView: some View {
+        let arrows = Array(model.trendArrow)
+        if arrows.count > 1 {
+            // 21 pt pair ≈ 31 pt wide, heads ~1 pt apart (spacing eats the side bearings)
+            let size: CGFloat = arrows.count == 2 ? 21 : 15
+            HStack(spacing: -size * 0.14) {
+                ForEach(arrows.indices, id: \.self) { Text(String(arrows[$0])) }
+            }
+            .font(.system(size: size, weight: .bold))
+        } else {
+            Text(model.trendArrow)
+                .font(.system(size: 30, weight: .bold))
         }
     }
 
@@ -272,13 +296,15 @@ struct GlanceContent: View {
                         .font(.system(size: 50, weight: .bold))
                         .foregroundStyle(glucoseColor)
                     if !model.trendArrow.isEmpty {
-                        Text(model.trendArrow)
-                            .font(.system(size: 30, weight: .bold))
+                        trendArrowView
                             .foregroundStyle(Color.primary.opacity(0.85))
                     }
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                // 0.5, not 0.6: "22.2" (the widest mmol value) beside ↓↓ lands at
+                // ~60% (seen on the watch 2 Dec); at a 0.6 floor any shortfall
+                // truncated it to "2…", so 0.5 leaves margin instead.
+                .minimumScaleFactor(0.5)
                 // Digits and arrows have no descenders and sit well below the
                 // ascender, so trim the empty line box: the number grows to
                 // the height of the two lines beside it without the row
