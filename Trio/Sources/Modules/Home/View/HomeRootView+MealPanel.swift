@@ -97,7 +97,7 @@ extension Home.RootView {
         .accessibilityValue(Text(
             isSnoozed
                 ? String(
-                    localized: "snoozed, \(remaining.formattedSpokenTimeSpan(.minutes)) remaining",
+                    localized: "snoozed, \(remaining.formattedSpokenTimeSpan(.largestTwoUnits)) remaining",
                     comment: "Accessibility: alarm snooze; %@ is a duration like \"15 minutes\". Word it so %@ stays unchanged."
                 )
                 : String(localized: "active", comment: "Accessibility: alarms active")
