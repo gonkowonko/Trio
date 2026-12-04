@@ -24,8 +24,12 @@ import WidgetKit
     static let stateKey = "GlanceDirect.state"
     private static let readingsKey = "GlanceDirect.readings"
     private static let glanceKind = "TrioGlanceComplication"
-    /// A previous reading older than this gives no delta.
-    private static let deltaGap: TimeInterval = 15 * 60
+    /// GLANCE-BACKFILL. Readings come every 5 minutes; further apart than this, one was
+    /// missed. The redraw then waits for the backfill, and there is no delta without it.
+    private static let missedReadingGap: TimeInterval = 7.5 * 60
+    /// The backfill follows the reading within a second, or at the latest when the sensor
+    /// hangs up about 3 s later. The app is kept awake for 30 s after that.
+    private static let backfillTimeout: TimeInterval = 5
 
     private struct Reading: Codable {
         var t: TimeInterval
@@ -37,6 +41,8 @@ import WidgetKit
     private lazy var readings: [Reading] = defaults?.data(forKey: Self.readingsKey)
         .flatMap { try? JSONDecoder().decode([Reading].self, from: $0) } ?? []
     private var lastReloadedReading: TimeInterval?
+    /// GLANCE-BACKFILL. The reading whose redraw is waiting for its backfill.
+    private var readingAwaitingBackfill: TimeInterval?
 
     /// Every batch the G7 link delivers: the reading, and any backfill after it.
     func receive(_ incoming: [BloodGlucose]) {
@@ -60,9 +66,30 @@ import WidgetKit
             WatchLogger.shared.warning(.data, "Glance direct state not saved", error: error)
             return
         }
-        // Backfill only fills the graph: the next redraw picks it up. A second request
-        // a moment after the first would be ignored by WidgetKit anyway.
         guard latest.t != lastReloadedReading else { return }
+        // GLANCE-BACKFILL. After missed readings the backfill comes just behind the new one,
+        // and WidgetKit ignores a second request a moment after the first. So the one request
+        // waits for it; before, the graph kept its hole and the delta spanned the gap until
+        // the next reading (4 Dec). Any second batch for this reading ends the wait.
+        if missedReading(before: latest), readingAwaitingBackfill != latest.t {
+            readingAwaitingBackfill = latest.t
+            Task {
+                try? await Task.sleep(for: .seconds(Self.backfillTimeout))
+                guard readingAwaitingBackfill == latest.t else { return }
+                reload(latest)
+            }
+            return
+        }
+        reload(latest)
+    }
+
+    private func missedReading(before latest: Reading) -> Bool {
+        guard readings.count >= 2 else { return true }
+        return latest.t - readings[readings.count - 2].t > Self.missedReadingGap
+    }
+
+    private func reload(_ latest: Reading) {
+        readingAwaitingBackfill = nil
         lastReloadedReading = latest.t
         WidgetCenter.shared.reloadTimelines(ofKind: Self.glanceKind)
         let age = Int(Date().timeIntervalSince1970 - latest.t)
@@ -75,7 +102,7 @@ import WidgetKit
         var delta = ComplicationState.missingValue
         if readings.count >= 2 {
             let previous = readings[readings.count - 2]
-            if latest.t - previous.t < Self.deltaGap {
+            if latest.t - previous.t <= Self.missedReadingGap {
                 // in mg/dL, then converted, as the phone does (DELTA-MGDL)
                 let changeMgdl = latest.mgdl - previous.mgdl
                 let change = range.isMmol
