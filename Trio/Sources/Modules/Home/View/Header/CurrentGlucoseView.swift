@@ -65,7 +65,7 @@ struct CurrentGlucoseView: View {
                 .blur(radius: 24)
                 .opacity(colorScheme == .dark ? 0.32 : 0.20)
 
-            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true)
+            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true, cutouts: trendCutouts)
                 .rotationEffect(.degrees(rotationDegrees))
 
             VStack(alignment: .center) {
@@ -216,6 +216,16 @@ struct CurrentGlucoseView: View {
         GlucoseFreshness.classify(glucoseDate: glucose.last?.date).isWithinDosingWindow
     }
 
+    private var trendCutouts: Int {
+        switch glucose.last?.directionEnum {
+        case .doubleDown,
+             .doubleUp: 1
+        case .tripleDown,
+             .tripleUp: 2
+        default: 0
+        }
+    }
+
     private func glucoseColor(for glucoseValue: Int16) -> Color {
         // TODO: workaround for now: set low value to 55, to have dynamic color shades between 55 and user-set low (approx. 70); same for high glucose
         let hardCodedLow = Decimal(55)
@@ -255,6 +265,7 @@ struct TrendShape: View {
     let gradient: AngularGradient
     let color: Color
     var showArrow: Bool = true
+    var cutouts: Int = 0
 
     var body: some View {
         HStack(alignment: .center) {
@@ -262,7 +273,7 @@ struct TrendShape: View {
                 Group {
                     CircleShape(gradient: gradient)
                     if showArrow {
-                        TriangleShape(color: color)
+                        TriangleShape(color: color, cutouts: cutouts)
                     }
                 }.shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: colorScheme == .dark ? 5 : 3)
                 CircleShape(gradient: gradient)
@@ -285,13 +296,39 @@ struct CircleShape: View {
 }
 
 struct TriangleShape: View {
+    @Environment(\.colorScheme) var colorScheme
+
     let color: Color
+    var cutouts = 0
 
     var body: some View {
-        Triangle()
-            .fill(color)
+        Triangle().fill(color)
+            .overlay { CutArrow(cutouts: cutouts).fill(colorScheme == .dark ? Color.bgDarkBlue : Color(.systemGray6)) }
             .frame(width: 35, height: 35)
             .rotationEffect(.degrees(90))
             .offset(x: 85)
+    }
+}
+
+/// The one (double) or two (triple) smaller arrows laid on `Triangle`.
+struct CutArrow: Shape {
+    let cutouts: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let x = rect.midX
+        func hole(tip: CGFloat, base: CGFloat, halfWidth: CGFloat) {
+            path.move(to: CGPoint(x: x, y: rect.minY + rect.height * tip))
+            path.addLine(to: CGPoint(x: x + rect.width * halfWidth, y: rect.minY + rect.height * base))
+            path.addLine(to: CGPoint(x: x - rect.width * halfWidth, y: rect.minY + rect.height * base))
+            path.closeSubpath()
+        }
+        if cutouts == 1 {
+            hole(tip: 21 / 35, base: 27.5 / 35, halfWidth: 5 / 35)
+        } else if cutouts == 2 {
+            hole(tip: 19.5 / 35, base: 23.5 / 35, halfWidth: 3.5 / 35)
+            hole(tip: 25 / 35, base: 29.5 / 35, halfWidth: 5.5 / 35)
+        }
+        return path
     }
 }
