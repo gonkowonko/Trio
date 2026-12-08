@@ -27,6 +27,8 @@ struct GlanceEntry: TimelineEntry {
     let date: Date
     let state: ComplicationState
     let isPlaceholder: Bool
+    /// GLANCE-SENSOR-ISSUE: the sensor is withholding readings; `state` is the last good one.
+    var sensorIssue = false
 }
 
 /// Entries every minute for the first hour after the reading, then every five
@@ -45,7 +47,7 @@ struct GlanceProvider: TimelineProvider {
             completion(GlanceEntry(date: Date(), state: Self.sample, isPlaceholder: context.isPreview))
             return
         }
-        completion(GlanceEntry(date: Date(), state: state, isPlaceholder: false))
+        completion(GlanceEntry(date: Date(), state: state, isPlaceholder: false, sensorIssue: GlanceDirectStore.hasSensorIssue))
     }
 
     func getTimeline(in _: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
@@ -58,9 +60,11 @@ struct GlanceProvider: TimelineProvider {
         // GLANCE-LIVE-AGE: the age label counts up by itself, so only the stale
         // switch needs an entry; asks again after two hours, as the stepped
         // timeline ended.
+        let sensorIssue = GlanceDirectStore.hasSensorIssue // GLANCE-SENSOR-ISSUE
         if #available(watchOS 11.0, *) {
             let dates = [now] + state.staleTransitionDates(after: now, within: Self.totalSpan)
-            let entries = Set(dates).sorted().map { GlanceEntry(date: $0, state: state, isPlaceholder: false) }
+            let entries = Set(dates).sorted()
+                .map { GlanceEntry(date: $0, state: state, isPlaceholder: false, sensorIssue: sensorIssue) }
             completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.totalSpan))))
             return
         }
@@ -74,7 +78,8 @@ struct GlanceProvider: TimelineProvider {
         }
         dates += state.staleTransitionDates(after: now, within: Self.totalSpan)
 
-        let entries = Set(dates).sorted().map { GlanceEntry(date: $0, state: state, isPlaceholder: false) }
+        let entries = Set(dates).sorted()
+            .map { GlanceEntry(date: $0, state: state, isPlaceholder: false, sensorIssue: sensorIssue) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
@@ -94,6 +99,13 @@ enum GlanceDirectStore {
     static func load() -> ComplicationState? {
         ComplicationStore.defaults?.data(forKey: key)
             .flatMap { try? JSONDecoder().decode(ComplicationState.self, from: $0) }
+    }
+
+    /// GLANCE-SENSOR-ISSUE. Also `GlanceDirectFeed.sensorIssueKey`; the strings must match.
+    static let sensorIssueKey = "GlanceDirect.sensorIssueSince"
+
+    static var hasSensorIssue: Bool {
+        ComplicationStore.defaults?.object(forKey: sensorIssueKey) != nil
     }
 }
 
@@ -191,7 +203,8 @@ struct GlanceEntryView: View {
                     isPlaceholder: entry.isPlaceholder,
                     fullColor: renderingMode == .fullColor
                 )
-            )
+            ),
+            sensorIssue: entry.sensorIssue && !entry.isPlaceholder
         )
         .widgetAccentable()
         .widgetBackground(backgroundView: Color.clear)
@@ -200,6 +213,10 @@ struct GlanceEntryView: View {
 
 struct GlanceContent: View {
     let model: ComplicationModel
+    /// LOCAL: GLANCE-SENSOR-ISSUE. The last good reading in grey, a warning triangle where
+    /// the arrow goes and "Sensor issue" where the delta goes (layout 1, chosen 8 Dec 2026).
+    /// The age under it still counts from that reading, and turns amber at the stale time.
+    var sensorIssue = false
 
     private var state: ComplicationState { model.displayedState }
 
@@ -207,7 +224,7 @@ struct GlanceContent: View {
     /// Trio stores white for any in-range reading, on the phone and on the
     /// watch's own G7 path alike.
     private var glucoseColor: Color {
-        if model.isStale { return ComplicationModel.staleText }
+        if model.isStale || sensorIssue { return ComplicationModel.staleText }
         guard model.fullColor else { return .primary }
         guard let value = state.glucoseValue, !model.isPlaceholder else { return state.glucoseColor }
         return GlanceColorScale(state: state).color(for: value)
@@ -292,10 +309,16 @@ struct GlanceContent: View {
                 // the eye (seen on device 2026-11-24). Centred on the number, not
                 // on its baseline, where the smaller arrow would look slipped.
                 HStack(alignment: .center, spacing: 3) {
-                    Text(model.glucoseText)
+                    // GLANCE-SENSOR-ISSUE: the value stays even past the stale time, as the
+                    // last thing the sensor said; the grey and the warning mark it as old.
+                    Text(sensorIssue ? state.glucose : model.glucoseText)
                         .font(.system(size: 50, weight: .bold))
                         .foregroundStyle(glucoseColor)
-                    if !model.trendArrow.isEmpty {
+                    if sensorIssue {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(model.fullColor ? GlancePalette.amber : .primary)
+                    } else if !model.trendArrow.isEmpty {
                         trendArrowView
                             .foregroundStyle(Color.primary.opacity(0.85))
                     }
@@ -313,7 +336,14 @@ struct GlanceContent: View {
                 .layoutPriority(2)
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 0) {
-                    if !model.isStale {
+                    if sensorIssue {
+                        Text(String(
+                            localized: "Sensor issue",
+                            comment: "Glance complication: the CGM sensor is withholding readings"
+                        ))
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(model.fullColor ? GlancePalette.amber : .primary)
+                    } else if !model.isStale {
                         Text(deltaText)
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(Color.primary.opacity(0.8))
@@ -329,7 +359,7 @@ struct GlanceContent: View {
                 .layoutPriority(1)
             }
             .minimumScaleFactor(0.7)
-            GlanceChart(model: model)
+            GlanceChart(model: model, sensorIssue: sensorIssue)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .fontDesign(.rounded)
@@ -352,6 +382,10 @@ struct GlanceContent: View {
 /// to the readings) were too narrow to read; see the GLANCE memory.
 struct GlanceChart: View {
     let model: ComplicationModel
+    /// GLANCE-SENSOR-ISSUE: the last (large) dot drawn grey, as the number. An amber band
+    /// after it was tried (8 Dec) and dropped: the scale ends 4 min past the last reading, so
+    /// the band stayed a sliver however long the fault lasted.
+    var sensorIssue = false
 
     private var state: ComplicationState { model.displayedState }
     private var band: ClosedRange<Double> { state.inRangeBand }
@@ -439,7 +473,11 @@ struct GlanceChart: View {
             ForEach(points, id: \.date) { point in
                 PointMark(x: .value("Time", point.date), y: .value("Glucose", point.value))
                     .symbolSize(point.date == points.last?.date ? 30 : 10)
-                    .foregroundStyle(color(for: point.value))
+                    // GLANCE-SENSOR-ISSUE: the last good reading in grey, as the number above it
+                    .foregroundStyle(
+                        sensorIssue && point.date == points.last?.date
+                            ? ComplicationModel.staleText : color(for: point.value)
+                    )
             }
         }
         .chartXScale(domain: start ... end.addingTimeInterval(Self.edgePadding))

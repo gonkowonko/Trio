@@ -205,10 +205,13 @@ extension WatchCGMHost: CGMManagerDelegate {
                 scheduleAcquisitionBackstop()
             case .unreliableData:
                 noteSensorProblem(true)
+                if warmupEndsAt == nil { GlanceDirectFeed.shared.sensorIssue() } // GLANCE-SENSOR-ISSUE
             case let .error(error):
                 WatchLogger.shared.warning(.data, "CGM reading failed", error: error)
                 // a reading the sensor withholds arrives as an error
                 updateStatus()
+                // GLANCE-SENSOR-ISSUE: not during warm-up, when there's no last good reading to show
+                if hasSensorProblem, warmupEndsAt == nil { GlanceDirectFeed.shared.sensorIssue() }
             case .noData:
                 break
             }

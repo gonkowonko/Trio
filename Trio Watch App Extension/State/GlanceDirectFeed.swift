@@ -22,6 +22,8 @@ import WidgetKit
 
     /// Also in GlanceComplication.swift (`GlanceDirectStore`); the strings must match.
     static let stateKey = "GlanceDirect.state"
+    /// GLANCE-SENSOR-ISSUE. Also in GlanceComplication.swift (`GlanceDirectStore`).
+    static let sensorIssueKey = "GlanceDirect.sensorIssueSince"
     private static let readingsKey = "GlanceDirect.readings"
     private static let glanceKind = "TrioGlanceComplication"
     /// GLANCE-BACKFILL. Readings come every 5 minutes; further apart than this, one was
@@ -66,7 +68,14 @@ import WidgetKit
             WatchLogger.shared.warning(.data, "Glance direct state not saved", error: error)
             return
         }
-        guard latest.t != lastReloadedReading else { return }
+        // GLANCE-SENSOR-ISSUE: a good reading newer than the fault ends it.
+        var issueCleared = false
+        if let since = defaults.object(forKey: Self.sensorIssueKey) as? Date, latest.t > since.timeIntervalSince1970 {
+            defaults.removeObject(forKey: Self.sensorIssueKey)
+            issueCleared = true
+            WatchLogger.shared.info(.data, "Glance sensor issue cleared by a new reading")
+        }
+        guard latest.t != lastReloadedReading || issueCleared else { return }
         // GLANCE-BACKFILL. After missed readings the backfill comes just behind the new one,
         // and WidgetKit ignores a second request a moment after the first. So the one request
         // waits for it; before, the graph kept its hole and the delta spanned the gap until
@@ -81,6 +90,20 @@ import WidgetKit
             return
         }
         reload(latest)
+    }
+
+    /// LOCAL: GLANCE-SENSOR-ISSUE. The sensor withheld a reading (temporary sensor issue,
+    /// failed, expired; not warm-up). Glance keeps the last good reading, greyed, with a
+    /// warning in place of the arrow and "Sensor issue" in place of the delta; its age keeps
+    /// counting by itself. One redraw when the fault starts, none while it lasts; the next
+    /// good reading clears it (`receive`). Called inside the G7 wake, so no request is left
+    /// waiting between readings. To remove: delete this function, its call in WatchCGMHost,
+    /// the clearing block in `receive`, and the GLANCE-SENSOR-ISSUE parts of GlanceComplication.swift.
+    func sensorIssue() {
+        guard let defaults, defaults.object(forKey: Self.sensorIssueKey) == nil else { return }
+        defaults.set(Date(), forKey: Self.sensorIssueKey)
+        WidgetCenter.shared.reloadTimelines(ofKind: Self.glanceKind)
+        WatchLogger.shared.info(.data, "Glance sensor issue shown, reload requested")
     }
 
     private func missedReading(before latest: Reading) -> Bool {
