@@ -25,7 +25,13 @@ import WidgetKit
     /// GLANCE-SENSOR-ISSUE. Also in GlanceComplication.swift (`GlanceDirectStore`).
     static let sensorIssueKey = "GlanceDirect.sensorIssueSince"
     private static let readingsKey = "GlanceDirect.readings"
-    private static let glanceKind = "TrioGlanceComplication"
+    /// Glance and GLANCE-DUO (Number, Details), all on the same data. A kind
+    /// that isn't on any face reloads as a no-op.
+    private static let reloadKinds = [
+        "TrioGlanceComplication",
+        "TrioGlanceNumberComplication",
+        "TrioGlanceDetailsComplication"
+    ]
     /// GLANCE-BACKFILL. Readings come every 5 minutes; further apart than this, one was
     /// missed. The redraw then waits for the backfill, and there is no delta without it.
     private static let missedReadingGap: TimeInterval = 7.5 * 60
@@ -102,7 +108,7 @@ import WidgetKit
     func sensorIssue() {
         guard let defaults, defaults.object(forKey: Self.sensorIssueKey) == nil else { return }
         defaults.set(Date(), forKey: Self.sensorIssueKey)
-        WidgetCenter.shared.reloadTimelines(ofKind: Self.glanceKind)
+        Self.reloadKinds.forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
         WatchLogger.shared.info(.data, "Glance sensor issue shown, reload requested")
     }
 
@@ -114,7 +120,7 @@ import WidgetKit
     private func reload(_ latest: Reading) {
         readingAwaitingBackfill = nil
         lastReloadedReading = latest.t
-        WidgetCenter.shared.reloadTimelines(ofKind: Self.glanceKind)
+        Self.reloadKinds.forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
         let age = Int(Date().timeIntervalSince1970 - latest.t)
         WatchLogger.shared.info(.data, "Glance direct reload requested, reading \(age) s old")
     }

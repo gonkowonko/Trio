@@ -284,6 +284,8 @@ struct TrioWatchComplication: Widget {
         TrioGlanceComplication() // GLANCE
         TrioGlanceIobCobComplication() // GLANCE-IOBCOB
         TrioGlanceLoopComplication() // GLANCE-LOOP
+        TrioGlanceNumberComplication() // GLANCE-DUO
+        TrioGlanceDetailsComplication() // GLANCE-DUO
         TrioWatchComplication()
     }
 }
