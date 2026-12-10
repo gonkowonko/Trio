@@ -159,6 +159,11 @@ import WidgetKit
     var deviceType = WatchSize.current
 
     /// Cached from the phone so the setting still applies while the phone is away.
+    /// Settings › Apple Watch › Watch Battery to Nightscout, as the phone last sent it.
+    var watchBatteryToNightscout: Bool = UserDefaults.standard.bool(forKey: WatchMessageKeys.watchBatteryToNightscout) {
+        didSet { UserDefaults.standard.set(watchBatteryToNightscout, forKey: WatchMessageKeys.watchBatteryToNightscout) }
+    }
+
     var useCriticalAlerts: Bool = UserDefaults.standard.bool(forKey: WatchMessageKeys.useCriticalAlertsWatch) {
         didSet {
             UserDefaults.standard.set(useCriticalAlerts, forKey: WatchMessageKeys.useCriticalAlertsWatch)
@@ -879,6 +884,10 @@ import WidgetKit
             forecastLines = forecastPayload[WatchMessageKeys.forecastLines] as? [String: [Double]] ?? [:]
         }
 
+        if let battery = message[WatchMessageKeys.watchBatteryToNightscout] as? Bool, battery != watchBatteryToNightscout {
+            watchBatteryToNightscout = battery
+            if battery { WatchBatteryReport.sendIfChanged() }
+        }
         if let critical = message[WatchMessageKeys.useCriticalAlertsWatch] as? Bool, critical != useCriticalAlerts {
             useCriticalAlerts = critical
         }
@@ -912,6 +921,9 @@ import WidgetKit
         }
         if sensorDidChange {
             Task { @MainActor in WatchCGMHost.shared.update(from: self) }
+        }
+        if let nightscout = message[WatchMessageKeys.watchNightscout] as? [String: String] {
+            Task { await WatchNightscoutUploader.shared.setCredentials(WatchNightscoutCredentials(dictionary: nightscout)) }
         }
 
         // the watch's own reading first; the phone's only while the watch has none fresh
@@ -979,11 +991,24 @@ import WidgetKit
             acceptWatchStatePayload(context)
         }
         applyOwnOverlay()
+        uploadOwnReadings(readings)
+        WatchBatteryReport.sendIfChanged()
     }
 
     /// Picks the reading shown again, as time passes: called when the watch app comes to the front.
     func refreshShownReading() {
         applyOwnOverlay()
+        WatchBatteryReport.sendIfChanged()
+    }
+
+    private func uploadOwnReadings(_ readings: [BloodGlucose], now: Date = Date()) {
+        var new: [BloodGlucose] = []
+        if !phoneReadingsAreFresh(at: now) {
+            let phoneNewest = phoneNewestReading ?? .distantPast
+            // the phone's copy of a reading is a few seconds off the watch's
+            new = readings.filter { $0.dateString > phoneNewest.addingTimeInterval(150) }
+        }
+        Task { await WatchNightscoutUploader.shared.upload(adding: new, now: now) }
     }
 
     /// The watch's own newest reading is shown while it is fresh (`ownReadingFreshFor`) and the phone has nothing newer,

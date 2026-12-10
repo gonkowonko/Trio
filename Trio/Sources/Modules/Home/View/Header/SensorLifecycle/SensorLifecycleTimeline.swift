@@ -1,8 +1,7 @@
 import AccuChekKit
-import CGMBLEKit
-import CGMBLEKitUI
 import EversenseKit
 import Foundation
+import G6SensorKit
 import G7SensorKit
 import LibreLoop
 import LibreTransmitter
@@ -104,7 +103,9 @@ enum SensorExpiryResolver {
     /// `HomeStateModel.resolveSensorExpiresAt` as of the 2026-10-13 merge, which
     /// added Eversense and AccuChek, read Libre's own `expiresAt`, and dropped the
     /// reverse-derivation from `lifecycle.percentComplete` (and with it the
-    /// `lifecycle` parameter). Keep the arms in step with upstream on each merge.
+    /// `lifecycle` parameter); and as of the 2026-12-10 merge, which added the
+    /// xDrip4iOS bridge and replaced CGMBLEKit's G5/G6 with G6SensorKit.
+    /// Keep the arms in step with upstream on each merge.
     static func expiresAt(
         manager: CGMManagerUI?,
         glucoseSource: GlucoseSource?,
@@ -112,6 +113,9 @@ enum SensorExpiryResolver {
     ) -> Date? {
         if let sim = glucoseSource as? GlucoseSimulatorSource {
             return sim.simulatedSensorExpiresAt
+        }
+        if let source = glucoseSource as? AppGroupSource {
+            return source.xDrip4iOSCGMState.value?.lifecycleEnd
         }
 
         switch manager {
@@ -128,11 +132,8 @@ enum SensorExpiryResolver {
             }
             return g7.sensorEndsAt ?? g7.sensorExpiresAt
 
-        case let g6 as G6CGMManager:
-            return g6.latestReading?.sessionExpDate
-
-        case let g5 as G5CGMManager:
-            return g5.latestReading?.sessionExpDate
+        case let g6 as G6SensorKit.G6CGMManager:
+            return g6.state.sensorExpirationDate
 
         case let libreTransmitter as LibreTransmitterManagerV3:
             return libreTransmitter.sensorInfoObservable.expiresAt
