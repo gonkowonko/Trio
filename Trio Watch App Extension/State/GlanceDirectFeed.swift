@@ -38,6 +38,8 @@ import WidgetKit
     /// The backfill follows the reading within a second, or at the latest when the sensor
     /// hangs up about 3 s later. The app is kept awake for 30 s after that.
     private static let backfillTimeout: TimeInterval = 5
+    /// GLANCE-DEDUP. The phone's backfill window (GlucoseStorage.backfillGlucose).
+    private static let duplicateWindow: TimeInterval = 3.5 * 60
 
     private struct Reading: Codable {
         var t: TimeInterval
@@ -55,11 +57,13 @@ import WidgetKit
     /// Every batch the G7 link delivers: the reading, and any backfill after it.
     func receive(_ incoming: [BloodGlucose]) {
         guard let defaults else { return }
-        let known = Set(readings.map { Int($0.t / 60) })
         for reading in incoming {
             guard let value = reading.glucose ?? reading.sgv else { continue }
             let t = reading.dateString.timeIntervalSince1970
-            guard !known.contains(Int(t / 60)) else { continue }
+            // GLANCE-DEDUP: the phone's rule (GlucoseStorage.backfillGlucose): no reading within
+            // 3.5 min of one already kept. A new sensor's presoak backfill interleaves with the
+            // old sensor's readings, and same-minute matching kept both as two lines (19 Dec).
+            guard !readings.contains(where: { abs($0.t - t) <= Self.duplicateWindow }) else { continue }
             readings.append(Reading(t: t, mgdl: value, trend: reading.direction?.rawValue))
         }
         readings.sort { $0.t < $1.t }
