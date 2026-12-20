@@ -946,7 +946,7 @@ extension BaseContactImageManager: SettingsObserver {
     /// It is deliberately not narrowed to `closedLoop`. Units, the glucose colour
     /// scheme and the high/low thresholds are all baked into the rendered image too,
     /// and none of them had a trigger before either.
-    func settingsDidChange(_ settings: TrioSettings) {
+    func settingsDidChange(_: TrioSettings) {
         enqueueRender(.full)
     }
 }
