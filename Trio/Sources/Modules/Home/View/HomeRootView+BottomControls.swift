@@ -798,19 +798,21 @@ extension Home.RootView {
                 openTidepoolSetting()
             }
         case .whatsNew:
-            panelBanner(
-                systemImage: "sparkles",
-                title: String(
-                    localized: "New Release v\(releaseNotesService.notes?.version ?? "")",
-                    comment: "Home panel title offering the release notes; the placeholder is a version number"
-                ),
-                subtitle: String(localized: "See what's new in this version."),
-                tint: .insulin,
-                tintOpacity: 0.24,
-                strokeOpacity: 0.7,
-                strokeWidth: 1.5
-            ) {
-                showReleaseNotes = true
+            glucoseSnoozeStrip { // LOCAL: SNOOZE-STRIP
+                panelBanner(
+                    systemImage: "sparkles",
+                    title: String(
+                        localized: "New Release v\(releaseNotesService.notes?.version ?? "")",
+                        comment: "Home panel title offering the release notes; the placeholder is a version number"
+                    ),
+                    subtitle: String(localized: "See what's new in this version."),
+                    tint: .insulin,
+                    tintOpacity: 0.24,
+                    strokeOpacity: 0.7,
+                    strokeWidth: 1.5
+                ) {
+                    showReleaseNotes = true
+                }
             }
         case let .dosingModeLimited(mode):
             panelBanner(
@@ -824,7 +826,7 @@ extension Home.RootView {
         case let .mealTimeReminderCountdown(reminder):
             mealTimeReminderCountdownView(reminder)
         case .stats:
-            statsBanner()
+            glucoseSnoozeStrip { statsBanner() } // LOCAL: SNOOZE-STRIP
         }
     }
 
