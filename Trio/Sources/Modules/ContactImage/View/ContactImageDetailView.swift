@@ -104,7 +104,7 @@ struct ContactImageDetailView: View {
                     Section(
                         header: Text("Basal Options"),
                         footer: Text(
-                            "The basal rate the pump is delivering, in blue, on a dark disc. A manual temp basal shows a hand in amber with the time it ends; a suspended pump shows red."
+                            "The basal rate the pump is delivering, in blue, on a dark disc. A manual temp basal shows a hand and the rate in amber; a suspended pump shows red."
                         )
                     ) {
                         backgroundModePicker
@@ -116,7 +116,7 @@ struct ContactImageDetailView: View {
                     Section(
                         header: Text("IOB/COB Options"),
                         footer: Text(
-                            "Insulin on board in blue over carbs on board in amber, with units, on a dark disc. A value of 0 is shown in grey."
+                            "Insulin on board in blue over carbs on board in amber, on a dark disc. A value of 0 is shown in grey."
                         )
                     ) {
                         backgroundModePicker
