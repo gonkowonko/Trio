@@ -127,7 +127,7 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
             // Stopping an AlarmKit alarm is a dismissal like any other, so it
             // snoozes rather than silencing the alarm for the whole excursion.
             CriticalAlertAcknowledgementBridge.shared.setHandler { identifier in
-                self?.requestSnooze(identifier: identifier, duration: BaseTrioAlertManager.quickSnooze)
+                self?.stopSystemAlarm(identifier: identifier) // LOCAL: STOP-KEEPS-NOTIF
             }
         }
 
@@ -373,8 +373,13 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     // MARK: - Acknowledgement
 
     func handleAcknowledgement(identifier: Alert.Identifier) {
+        acknowledge(identifier: identifier, keepingNotification: false)
+    }
+
+    /// LOCAL: STOP-KEEPS-NOTIF. `keepingNotification` leaves the delivered notification up; the rest is upstream's.
+    private func acknowledge(identifier: Alert.Identifier, keepingNotification: Bool) {
         modalScheduler.unschedule(identifier: identifier)
-        userNotificationScheduler.unschedule(identifier: identifier)
+        if !keepingNotification { userNotificationScheduler.unschedule(identifier: identifier) }
         Task { @MainActor in
             stopCriticalAudio(for: identifier)
             alarmScheduler?.cancelAlarm(for: identifier)
@@ -418,6 +423,10 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
     }
 
     func handleNotificationResponse(_ response: UNNotificationResponse) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.handleNotificationResponse(response) } // LOCAL: STOP-KEEPS-NOTIF
+            return
+        }
         let userInfo = response.notification.request.content.userInfo
         guard
             let managerId = userInfo[AlertUserInfoKey.managerIdentifier.rawValue] as? String,
@@ -433,7 +442,10 @@ final class BaseTrioAlertManager: TrioAlertManager, Injectable {
         //
         // The snooze path acknowledges too, so history and the issuing device
         // still see the user's response.
-        let duration = Self.snoozeDuration(forActionIdentifier: response.actionIdentifier)
+        // LOCAL: STOP-KEEPS-NOTIF. A swipe names no time, so it must not cut short a longer snooze.
+        let duration = NotificationResponseAction(rawValue: response.actionIdentifier) != nil
+            ? Self.snoozeDuration(forActionIdentifier: response.actionIdentifier)
+            : dismissalDuration(for: identifier)
         modalScheduler.snooze(identifier: identifier, duration: duration)
         userNotificationScheduler.unschedule(identifier: identifier)
     }
@@ -596,6 +608,33 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
         return .deviceTier(tier)
     }
 
+    /// LOCAL: STOP-KEEPS-NOTIF. Stop on the system alarm still means the quick 15 minutes, but a glucose
+    /// alarm's notification stays so a longer snooze can be picked from it. Withdrawing it left the
+    /// watch showing a copy whose buttons did nothing. Urgent low keeps upstream's behaviour.
+    /// To remove: call `requestSnooze(identifier:duration:)` from the bridge handler again.
+    @MainActor func stopSystemAlarm(identifier: Alert.Identifier) {
+        let duration = dismissalDuration(for: identifier)
+        guard case let .glucoseType(type) = Self.dismissalSnoozeScope(for: identifier), type != .urgentLow else {
+            requestSnooze(identifier: identifier, duration: duration)
+            return
+        }
+        acknowledge(identifier: identifier, keepingNotification: true)
+        let untilDate = Date().addingTimeInterval(duration)
+        broadcaster.notify(GlucoseSnoozeObserver.self, on: .main) { (observer: GlucoseSnoozeObserver) in
+            observer.snoozeGlucoseType(type, until: untilDate, keepingNotification: identifier)
+        }
+    }
+
+    /// LOCAL: STOP-KEEPS-NOTIF. The quick snooze, or what is left of a longer one already running. Main thread only.
+    private func dismissalDuration(for identifier: Alert.Identifier) -> TimeInterval {
+        guard let type = GlucoseAlertType(slug: identifier.alertIdentifier) else { return Self.quickSnooze }
+        let running = GlucoseAlertsStore.shared.alerts
+            .filter { $0.type == type }
+            .compactMap(\.snoozedUntil?.timeIntervalSinceNow)
+            .max() ?? 0
+        return max(Self.quickSnooze, running)
+    }
+
     func requestSnooze(identifier: Alert.Identifier, duration: TimeInterval) {
         // Dismissal is the user's response — full ack (history + device) first.
         handleAcknowledgement(identifier: identifier)
@@ -664,7 +703,14 @@ extension BaseTrioAlertManager: TrioModalAlertResponder, TrioUserNotificationAle
 /// `GlucoseAlertCoordinator` registers and applies the snooze to its
 /// `snoozedUntil` field on every matching `GlucoseAlert`.
 protocol GlucoseSnoozeObserver {
-    func snoozeGlucoseType(_ type: GlucoseAlertType, until: Date)
+    /// `keepingNotification` names an alert whose notification must stay up (LOCAL: STOP-KEEPS-NOTIF).
+    func snoozeGlucoseType(_ type: GlucoseAlertType, until: Date, keepingNotification: Alert.Identifier?)
+}
+
+extension GlucoseSnoozeObserver {
+    func snoozeGlucoseType(_ type: GlucoseAlertType, until: Date) {
+        snoozeGlucoseType(type, until: until, keepingNotification: nil)
+    }
 }
 
 enum AlertUserInfoKey: String {

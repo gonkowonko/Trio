@@ -30,6 +30,19 @@ final class GlucoseAlertCoordinator: Injectable {
 
     private let evaluationQueue = DispatchQueue(label: "GlucoseAlertCoordinator.queue")
     private var firingAlertIDs: Set<UUID> = []
+    /// LOCAL: STOP-KEEPS-NOTIF. Alarms stopped with their notification left up; `dropFinishedNotifications`
+    /// withdraws it. Persisted, as the notification outlives the app. Evaluation queue only.
+    private var keptNotificationIDs = Set(
+        (UserDefaults.standard.stringArray(forKey: GlucoseAlertCoordinator.keptNotificationsKey) ?? [])
+            .compactMap(UUID.init(uuidString:))
+    ) {
+        didSet {
+            guard keptNotificationIDs != oldValue else { return }
+            UserDefaults.standard.set(keptNotificationIDs.map(\.uuidString), forKey: Self.keptNotificationsKey)
+        }
+    }
+
+    private static let keptNotificationsKey = "GlucoseAlertCoordinator.keptNotificationIDs"
     private var subscriptions = Set<AnyCancellable>()
     @SyncAccess private var alertsSnapshot: [GlucoseAlert] = []
     @SyncAccess private var configurationSnapshot = GlucoseAlertConfiguration()
@@ -270,6 +283,16 @@ final class GlucoseAlertCoordinator: Injectable {
                 highFiring = true
             }
         }
+        // LOCAL: STOP-KEEPS-NOTIF
+        dropFinishedNotifications(of: sorted.filter(\.type.isReadingDriven), now: now) { alarm in
+            alarm.type.isRateDriven
+                ? Self.rateShouldRetract(
+                    type: alarm.type,
+                    rateMgDLPer5Minutes: rateMgDLPer5Minutes,
+                    thresholdMgDLPer5Minutes: alarm.thresholdMgDL
+                )
+                : Self.shouldRetract(type: alarm.type, latestMgDL: latestValue, thresholdMgDL: alarm.thresholdMgDL)
+        }
     }
 
     private func evaluateReadingBased(
@@ -351,6 +374,7 @@ final class GlucoseAlertCoordinator: Injectable {
             }
             evaluateForecastBased(alarm, determination: determination, now: now, configuration: configuration)
         }
+        dropFinishedNotifications(of: snapshot.filter { $0.type == .forecastedLow }, now: now) // LOCAL: STOP-KEEPS-NOTIF
     }
 
     private func evaluateForecastBased(
@@ -401,6 +425,7 @@ final class GlucoseAlertCoordinator: Injectable {
             }
             fireIfNeeded(alarm, valueMgDL: carbs)
         }
+        dropFinishedNotifications(of: snapshot.filter { $0.type == .carbsRequired }, now: now) // LOCAL: STOP-KEEPS-NOTIF
     }
 
     // MARK: - Issue / retract bookkeeping
@@ -429,6 +454,24 @@ final class GlucoseAlertCoordinator: Injectable {
             sound: alarm.playsSound ? .sound(name: alarm.soundFilename) : nil
         )
         trioAlertManager.issueAlert(alert)
+    }
+
+    /// LOCAL: STOP-KEEPS-NOTIF. Withdraws a kept notification once the alarm has cleared or its snooze
+    /// has run out. An alarm that is sounding again has replaced it, so that one is left alone.
+    private func dropFinishedNotifications(
+        of alarms: [GlucoseAlert],
+        now: Date,
+        hasRecovered: (GlucoseAlert) -> Bool = { _ in false }
+    ) {
+        dispatchPrecondition(condition: .onQueue(evaluationQueue))
+        for alarm in alarms where keptNotificationIDs.contains(alarm.id) {
+            if firingAlertIDs.contains(alarm.id) {
+                keptNotificationIDs.remove(alarm.id)
+            } else if !isAlarmSnoozed(alarm, at: now) || hasRecovered(alarm) {
+                keptNotificationIDs.remove(alarm.id)
+                trioAlertManager.retractAlert(identifier: alertID(for: alarm))
+            }
+        }
     }
 
     private func retractIfFiring(_ alarm: GlucoseAlert) {
@@ -601,7 +644,7 @@ extension GlucoseAlertCoordinator: GlucoseSnoozeObserver {
     /// in-flight alert of that type (so a stacked deck of multiple low
     /// alarms dismisses as one unit), and drops matching entries from
     /// `firingAlertIDs` so the next post-snooze reading evaluates fresh.
-    func snoozeGlucoseType(_ type: GlucoseAlertType, until untilDate: Date) {
+    func snoozeGlucoseType(_ type: GlucoseAlertType, until untilDate: Date, keepingNotification: Alert.Identifier?) {
         DispatchQueue.main.async {
             let store = GlucoseAlertsStore.shared
             var updated = store.alerts
@@ -612,12 +655,16 @@ extension GlucoseAlertCoordinator: GlucoseSnoozeObserver {
             }
             guard !matchingAlarms.isEmpty else { return }
             store.alerts = updated
-            for alarm in matchingAlarms {
+            // LOCAL: STOP-KEEPS-NOTIF
+            let keptIDs = Set(matchingAlarms.filter { self.alertID(for: $0) == keepingNotification }.map(\.id))
+            for alarm in matchingAlarms where !keptIDs.contains(alarm.id) {
                 self.trioAlertManager.retractAlert(identifier: self.alertID(for: alarm))
             }
             let ids = Set(matchingAlarms.map(\.id))
             self.evaluationQueue.async { [weak self] in
                 self?.firingAlertIDs.subtract(ids)
+                self?.keptNotificationIDs.subtract(ids)
+                self?.keptNotificationIDs.formUnion(keptIDs)
             }
         }
     }
