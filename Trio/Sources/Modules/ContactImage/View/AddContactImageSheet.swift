@@ -122,6 +122,18 @@ struct AddContactImageSheet: View {
                         }.listRowBackground(Color.chart)
                     }
 
+                    // GLUCOSE-FILLED-CONTACT: fixed design; only the background applies (outside the disc).
+                    if layout == .glucoseFilled {
+                        Section(
+                            header: Text("Glucose Trend Filled Options"),
+                            footer: Text(
+                                "A white trend arrow over the glucose reading, on a disc filled with the glucose colour. Two arrows mean a fast change. It fades as the reading ages and shows dashes after 20 minutes."
+                            )
+                        ) {
+                            backgroundModePicker
+                        }.listRowBackground(Color.chart)
+                    }
+
                     // BASAL-CONTACT: fixed design; only the background applies (outside the disc).
                     if layout == .basal {
                         Section(

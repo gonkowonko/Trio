@@ -44,6 +44,10 @@ struct ContactImageHelpView: View {
                     Text(
                         "• Glucose Trend: A trend arrow over the glucose reading, in the glucose color, on a dark disc. Only the background can be changed."
                     )
+                    // GLUCOSE-FILLED-CONTACT
+                    Text(
+                        "• Glucose Trend Filled: The same in white, on a disc filled with the glucose color. Only the background can be changed."
+                    )
                 }).listRowBackground(Color.gray.opacity(0.1))
 
                 DefinitionRow(term: String(localized: "Glucose Bobble Options"), definition: VStack(alignment: .leading) {
