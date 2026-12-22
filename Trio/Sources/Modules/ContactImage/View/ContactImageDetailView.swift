@@ -75,6 +75,18 @@ struct ContactImageDetailView: View {
                     }.listRowBackground(Color.chart)
                 }
 
+                // GLUCOSE-TREND-CONTACT: fixed design; only the background applies (outside the disc).
+                if contactImageEntry.layout == .glucoseTrend {
+                    Section(
+                        header: Text("Glucose Trend Options"),
+                        footer: Text(
+                            "A trend arrow over the glucose reading, both in the glucose colour, on a dark disc. Two arrows mean a fast change. It fades as the reading ages and shows dashes after 20 minutes."
+                        )
+                    ) {
+                        backgroundModePicker
+                    }.listRowBackground(Color.chart)
+                }
+
                 // BASAL-CONTACT: fixed design; only the background applies (outside the disc).
                 if contactImageEntry.layout == .basal {
                     Section(

@@ -48,7 +48,10 @@ struct ContactPicture: View {
             // another layout would otherwise be drawn around it.
             // IOB-COB-CONTACT: likewise for IOB/COB.
             // BASAL-CONTACT: and for Basal.
-            if contact.ring != .none, contact.layout != .loopStatus, contact.layout != .iobCob, contact.layout != .basal {
+            // GLUCOSE-TREND-CONTACT: and for Glucose Trend.
+            if contact.ring != .none, contact.layout != .loopStatus, contact.layout != .iobCob, contact.layout != .basal,
+               contact.layout != .glucoseTrend
+            {
                 rect = CGRect(
                     x: rect.minX + width * outerGap,
                     y: rect.minY + height * outerGap,
@@ -208,6 +211,21 @@ struct ContactPicture: View {
                 )
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = size / BasalContactView.Layout.nativeSize
+                renderer.isOpaque = false
+                (renderer.uiImage ?? UIImage())
+                    .draw(in: CGRect(x: rect.midX - size / 2, y: rect.midY - size / 2, width: size, height: size))
+
+            case .glucoseTrend:
+                // GLUCOSE-TREND-CONTACT: drawn like Loop Status.
+                let size = min(rect.width, rect.height)
+                let view = GlucoseTrendContactView(
+                    glucoseText: state.glucose,
+                    direction: state.direction,
+                    glucoseColor: dynamicGlucoseColor(for: state),
+                    freshness: GlucoseFreshness.classify(glucoseDate: state.glucoseDate)
+                )
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = size / GlucoseTrendContactView.Layout.nativeSize
                 renderer.isOpaque = false
                 (renderer.uiImage ?? UIImage())
                     .draw(in: CGRect(x: rect.midX - size / 2, y: rect.midY - size / 2, width: size, height: size))

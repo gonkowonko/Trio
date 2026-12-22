@@ -206,6 +206,9 @@ enum ContactImageLayout: String, JSON, CaseIterable, Identifiable, Codable {
     // LOCAL: BASAL-CONTACT. The pump's current basal on a dark disc, drawn by
     // `BasalContactView`. To remove: see that file's header.
     case basal
+    // LOCAL: GLUCOSE-TREND-CONTACT. Trend arrow over glucose on a dark disc, drawn by
+    // `GlucoseTrendContactView`. To remove: see that file's header.
+    case glucoseTrend
 
     var displayName: String {
         switch self {
@@ -227,13 +230,16 @@ enum ContactImageLayout: String, JSON, CaseIterable, Identifiable, Codable {
             )
         case .basal:
             return String(localized: "Basal", comment: "Contact image layout: the basal rate the pump is delivering")
+        case .glucoseTrend:
+            return String(localized: "Glucose Trend", comment: "Contact image layout: trend arrow over the glucose value")
         }
     }
 
-    /// Bobble, Loop Status, IOB/COB and Basal draw their own fixed design, so the value, ring,
-    /// font and high-contrast settings don't apply to them.
+    /// Bobble, Loop Status, IOB/COB, Basal and Glucose Trend draw their own
+    /// fixed design, so the value, ring, font and high-contrast settings don't apply to them.
     var usesCustomValues: Bool {
         self != .bobble && self != .loopStatus && self != .iobCob && self != .basal
+            && self != .glucoseTrend
     }
 }
 

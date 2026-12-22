@@ -40,6 +40,10 @@ struct ContactImageHelpView: View {
                     Text(
                         "• Basal: The basal rate the pump is delivering, on a dark disc; amber with a hand during a manual temp basal. Only the background can be changed."
                     )
+                    // GLUCOSE-TREND-CONTACT
+                    Text(
+                        "• Glucose Trend: A trend arrow over the glucose reading, in the glucose color, on a dark disc. Only the background can be changed."
+                    )
                 }).listRowBackground(Color.gray.opacity(0.1))
 
                 DefinitionRow(term: String(localized: "Glucose Bobble Options"), definition: VStack(alignment: .leading) {
